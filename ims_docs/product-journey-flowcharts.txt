@@ -1,0 +1,427 @@
+# IMS Product Journey — Aviation Ground School
+# How the System Works (Complete Flow)
+
+This document explains how the Institute Management System works
+in a step-by-step format for client presentation.
+
+======================================================================
+FLOWCHART 1: COMPLETE STUDENT JOURNEY (End-to-End)
+======================================================================
+
+STEP 1 — DISCOVERY (Public Website)
+    |
+    v
+[Student Discovers Institute Website]
+    |
+    v
+[Browses Public Pages: Home, About Us, Courses Preview, FAQ]
+    |
+    v
+[Interested?] --No--> [Leaves Website]
+    |
+    Yes
+    |
+    v
+STEP 2 — INQUIRY
+    |
+    v
+[Fills Inquiry Form: Name, Email, Phone, Interested Course, Message]
+    |
+    v
+[Auto-Acknowledgment Email Sent to Student via AWS SES]
+    |
+    v
+[Inquiry Appears in Admin Dashboard — Status: NEW]
+    |
+    v
+STEP 3 — ADMIN OUTREACH
+    |
+    v
+[Admin Contacts Student — Phone / Email / WhatsApp]
+    |
+    v
+[Discusses: Courses, Fees, Schedule, Admission]
+    |
+    v
+[Admission Confirmed?] --No--> [Status Updated to REJECTED]
+    |
+    Yes
+    |
+    v
+STEP 4 — ACCOUNT CREATION (Admin-Only, No Self-Registration)
+    |
+    v
+[Admin Creates Student Account in System]
+    |--- Creates Cognito user with temporary password
+    |--- Saves student profile to DynamoDB
+    |--- Sends login credentials via email (AWS SES)
+    |
+    v
+STEP 5 — FEE PAYMENT
+    |
+    v
+[Admin Assigns Fees: Tuition, Registration, Exam, etc.]
+    |
+    v
+[How does student pay?]
+    |                          |
+    v                          v
+[CASH at Institute]      [ONLINE via Razorpay]
+    |                          |
+    v                          v
+[Admin Records Cash       [Student clicks "Pay Now"]
+ Payment in System]           |
+    |                          v
+    |                    [Razorpay Checkout Opens]
+    |                    [Pays: UPI / Card / Net Banking]
+    |                          |
+    |                          v
+    |                    [Razorpay Webhook Confirms]
+    |                          |
+    v__________________________v
+               |
+               v
+[Receipt Generated + Confirmation Email Sent]
+    |
+    v
+STEP 6 — STUDENT LOGS IN
+    |
+    v
+[Student Opens Login Page — Enters Email + Temp Password]
+    |
+    v
+[First Login: Must Set New Password]
+    |
+    v
+[Redirected to Student Dashboard]
+    |
+    v
+STEP 7 — LEARNING
+    |
+    v
+[Student Dashboard Shows: Enrolled Courses, Pending Fees, Recent Activity]
+    |
+    v
+[Clicks "My Courses" — Views Enrolled Courses with Progress %]
+    |
+    v
+[Clicks a Course — Sees List of Chapters]
+    |
+    v
+[Clicks a Chapter — Each Chapter has 1 or More Videos]
+    |
+    v
+[Watches Video — Streamed from AWS S3 via Pre-Signed URL + CloudFront CDN]
+    |
+    v
+[Video Playback Position Saved — Can Resume Anywhere]
+    |
+    v
+[Marks Chapter as Complete Automatically when 90%+ is Watched]
+    |
+    v
+STEP 8 — QUIZZES (Separate Section)
+    |
+    v
+[Student Opens "Quizzes" Section]
+    |
+    v
+[Two Types Available:]
+    |--- Course Quizzes (linked to specific course/chapter)
+    |--- General Quizzes (standalone assessments)
+    |
+    v
+[All Quizzes are MCQ Only (Multiple Choice Questions)]
+    |
+    v
+[Clicks "Start Quiz" — Sees: Time Limit, Passing Score, Attempts Remaining]
+    |
+    v
+[Timer Starts — Answers All MCQ Questions — Clicks Submit]
+    |
+    v
+[Server Scores the Answers (correct answers never sent to browser)]
+    |
+    v
+[Results Displayed: Score 85/100, 17/20 Correct, PASSED]
+    |
+    v
+STEP 9 — ATTEMPT HISTORY
+    |
+    v
+[All Attempts Tracked as History:]
+    |--- Attempt 1: 70% — Passed
+    |--- Attempt 2: 85% — Passed — BEST SCORE (starred)
+    |--- Attempts Remaining: 1
+    |
+    v
+[Can Retake if Attempts Remaining — Best Score Always Highlighted]
+    |
+    v
+STEP 10 — PROGRESS
+    |
+    v
+[Student Views Progress Dashboard:]
+    |--- Course Completion Percentage
+    |--- Chapter-by-Chapter Status
+    |--- Quiz Scores and Full History
+    |--- Best Marks Highlighted
+
+
+======================================================================
+FLOWCHART 2: ADMIN OPERATIONS FLOW
+======================================================================
+
+                    [Admin Logs In]
+                         |
+                         v
+              [Admin Dashboard: Stats, Inquiries, Revenue]
+                         |
+    _____________________|_____________________
+    |        |         |         |       |       |
+    v        v         v         v       v       v
+
+[INQUIRY     [STUDENT     [COURSE      [FEE &      [STAFF      [REPORTS]
+MANAGEMENT]  MANAGEMENT]  MANAGEMENT]  PAYMENT]    MANAGEMENT]
+    |            |            |            |            |            |
+    v            v            v            v            v            v
+
+View New     Create       Create       Create       Add          Enrollment
+Inquiries    Student      Course       Fee          Teacher/     Report
+    |        Account      (Draft)      Structure    Finance/HR
+    v        (Cognito       |            |            |          Fee
+Contact      + DB)         v            v            v          Collection
+Student        |        Add          Assign       Assign        Report
+    |          v        Chapters +   Fee to       Roles &
+    v        Credentials  Upload      Student      Permissions  Course
+Update       Email Sent   Videos        |                       Report
+Status:        |            |            v
+new -->        v            v          Record                   Quiz
+contacted   Enroll in    Publish      Cash                      Performance
+--> admitted Course       Course      Payment                   Report
+                                        |
+                                        v
+                                    Receipt
+                                    Generated
+
+
+======================================================================
+FLOWCHART 3: PAYMENT FLOW (Cash + Online)
+======================================================================
+
+                [Fee Assigned to Student]
+                         |
+                         v
+                [Student/Admin Views Pending Fee]
+                         |
+             ____________|____________
+             |                        |
+             v                        v
+      [CASH / OFFLINE]          [ONLINE PAYMENT]
+             |                        |
+             v                        v
+   Student Pays Cash          Student Clicks
+   at Institute               "Pay Now"
+             |                        |
+             v                        v
+   Admin/Finance Opens        API Creates Razorpay
+   "Record Payment" Form      Order
+             |                        |
+             v                        v
+   Enters: Amount, Method,   Razorpay Checkout Opens
+   Reference, Date, Notes    (UPI / Card / Net Banking)
+             |                        |
+             v                        v
+   Payment Saved to DB       Payment Result?
+                              |              |
+                              v              v
+                           SUCCESS        FAILED
+                              |              |
+                              v              v
+                         Razorpay        Student Notified
+                         Webhook         "Try Again"
+                         Verifies
+                         Signature
+                              |
+             _________________|
+             |
+             v
+   [Fee Status --> PAID]
+   [Receipt Generated]
+   [Confirmation Email Sent via AWS SES]
+
+
+======================================================================
+FLOWCHART 4: LEARNING & QUIZ FLOW (Inside Student Portal)
+======================================================================
+
+              [Student Logs In]
+                    |
+                    v
+            [Student Dashboard]
+                    |
+    ________________|________________
+    |            |         |         |
+    v            v         v         v
+
+[MY COURSES]  [QUIZZES]  [MY FEES]  [MY PROGRESS]
+    |            |
+    v            v
+View         Quiz Types:
+Enrolled     - Course Quizzes (linked to chapters)
+Courses      - General Quizzes (standalone)
+(progress %)     |
+    |            v
+    v         Click "Start Quiz"
+Click            |
+Course           v
+    |         Quiz Info Shown:
+    v         Time Limit, Passing Score,
+See           Attempts Remaining
+Chapters         |
+    |            v
+    v         Begin Quiz (Timer Starts)
+Click            |
+Chapter          v
+    |         Answer MCQ Questions
+    v            |
+See Videos       v
+(1 or more)   Submit Answers
+    |            |
+    v            v
+Watch         Results Displayed:
+Video         Score: 85/100
+(from S3)     17/20 Correct
+    |         PASSED!
+    v            |
+Mark             v
+Chapter       Attempt History:
+Complete      #1: 70%
+    |         #2: 85% <-- BEST
+    v         Remaining: 1
+Progress         |
+Updated          v
+    |         Retake? (if attempts left)
+    |____________|
+         |
+         v
+   [PROGRESS DASHBOARD]
+   Course Completion %
+   Chapter Status
+   Quiz Scores & History
+
+
+======================================================================
+FLOWCHART 5: SYSTEM OVERVIEW — ALL MODULES CONNECTED
+======================================================================
+
++-------------------+  +-------------------+  +-------------------+  +-------------------+
+|  PUBLIC WEBSITE   |  |  ADMIN DASHBOARD  |  |  TEACHER PORTAL   |  |  STUDENT PORTAL   |
+|                   |  |                   |  |                   |  |                   |
+| - Home Page       |  | - Inquiries       |  | - Course Builder  |  | - Video Courses   |
+| - About Us        |  | - Students        |  | - Quiz Builder    |  | - Quizzes         |
+| - Courses Preview |  | - Staff           |  |   (MCQ Only)      |  | - Fees/Payments   |
+| - Inquiry Form    |  | - Fees/Payments   |  | - Student Progress|  | - Progress        |
+|                   |  | - Reports         |  |                   |  |                   |
++--------+----------+  +--------+----------+  +--------+----------+  +--------+----------+
+         |                       |                       |                       |
+         |            +----------+-----------+-----------+----------+            |
+         |            |                      |                      |            |
+         v            v                      v                      v            v
++------------------------------------------------------------------------------------+
+|                              AWS BACKEND                                            |
+|                                                                                     |
+|  +-------------+  +----------+  +---------+  +-------+  +------------+             |
+|  |  DynamoDB   |  |    S3    |  | Cognito |  |  SES  |  | CloudFront |             |
+|  | (10 Tables) |  | (Videos) |  | (Auth)  |  |(Email)|  |   (CDN)    |             |
+|  +-------------+  +----------+  +---------+  +-------+  +------------+             |
++------------------------------------------------------------------------------------+
+         |                                                          |
+         v                                                          v
++-------------------+                                    +-------------------+
+|    RAZORPAY       |                                    |   SANITY CMS      |
+| (Online Payments) |                                    | (Website Content) |
++-------------------+                                    +-------------------+
+
+
+======================================================================
+QUICK SUMMARY TABLE — FOR CLIENT PRESENTATION
+======================================================================
+
+Step | What Happens                                                | Who Does It
+-----|-------------------------------------------------------------|---------------
+ 1   | Student discovers institute website                        | Public Visitor
+ 2   | Browses courses, about us, FAQ                             | Public Visitor
+ 3   | Fills inquiry form - gets auto-email acknowledgment        | Public Visitor
+ 4   | Admin sees inquiry, contacts student, discusses admission  | Admin
+ 5   | Admin creates student account - credentials emailed        | Admin
+ 6   | Student pays fee (cash at institute OR online Razorpay)    | Student + Admin
+ 7   | Receipt generated + confirmation email sent                | System (auto)
+ 8   | Student logs in for first time - sets new password         | Student
+ 9   | Views enrolled courses - clicks chapters - watches videos  | Student
+10   | Takes MCQ quizzes (course-linked or general)               | Student
+11   | All attempts saved as history - best score tracked         | System (auto)
+12   | Views progress dashboard (completion %, quiz scores)       | Student
+13   | Teachers create courses, upload videos, build quizzes      | Teacher
+14   | Admin/Finance manage fees, record cash payments, reports   | Admin/Finance
+15   | HR manages staff profiles and role assignments             | HR
+
+
+======================================================================
+WHAT THE FINAL PRODUCT INCLUDES
+======================================================================
+
+PUBLIC WEBSITE:
+  - Landing page with institute info
+  - Courses preview (browse without login)
+  - About Us page
+  - Inquiry/Application form
+  - Managed via Sanity CMS
+
+STUDENT PORTAL:
+  - Dashboard with enrolled courses and pending fees
+  - Video courses (chapters with 1+ videos, streamed from AWS S3)
+  - Quizzes section (MCQ only, course-linked OR general)
+  - Multiple quiz attempts with full history
+  - Best score tracking
+  - Progress dashboard
+  - Online fee payment via Razorpay
+  - Payment history and receipts
+
+ADMIN DASHBOARD:
+  - Inquiry management (new -> contacted -> admitted)
+  - Student account creation (no self-registration)
+  - Student management (view, edit, deactivate)
+  - Course enrollment management
+  - Fee creation and assignment
+  - Cash payment recording
+  - Payment reports and receipts
+  - Staff management
+
+TEACHER PORTAL:
+  - Course builder (title, chapters, video upload)
+  - Quiz builder (MCQ questions with correct answers)
+  - Student progress monitoring
+  - Student detail view and update
+
+FINANCE PORTAL:
+  - Fee structure creation
+  - Cash payment recording
+  - Payment history and reports
+  - Pending/overdue fee tracking
+
+HR PORTAL:
+  - Staff directory
+  - Add/edit staff profiles
+  - Role assignment
+
+TECH STACK:
+  - Next.js 14 (TypeScript, Tailwind CSS, shadcn/ui)
+  - AWS DynamoDB (10 tables)
+  - AWS S3 (video storage)
+  - AWS Cognito (authentication)
+  - AWS SES (emails)
+  - AWS CloudFront (video CDN)
+  - Razorpay (online payments)
+  - Sanity CMS (website content)
+  - Vercel (hosting)

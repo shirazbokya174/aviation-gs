@@ -1,0 +1,297 @@
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
+}
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+enum UserRole {
+  super_admin
+  admin
+  teacher
+  finance
+  hr
+  student
+}
+
+enum AccountStatus {
+  active
+  inactive
+  graduated
+}
+
+enum CourseLevel {
+  beginner
+  intermediate
+  advanced
+}
+
+enum PublishStatus {
+  draft
+  published
+  archived
+}
+
+enum FeeType {
+  tuition
+  exam
+  registration
+  library
+  other
+}
+
+enum FeeStatus {
+  pending
+  paid
+  overdue
+  partially_paid
+  waived
+}
+
+enum PaymentStatus {
+  pending
+  success
+  failed
+}
+
+enum PaymentMethod {
+  razorpay
+  cash
+  cheque
+  bank_transfer
+}
+
+model User {
+  id         String   @id @db.Uuid // Matches auth.users.id
+  email      String   @unique
+  role       UserRole @default(student)
+  firstName  String   @map("first_name")
+  lastName   String   @map("last_name")
+  phone      String?
+  status     AccountStatus @default(active)
+  createdAt  DateTime @default(now()) @map("created_at")
+
+  student    Student?
+  staff      Staff?
+
+  @@map("users")
+}
+
+model Student {
+  id               String   @id @db.Uuid // FK to User
+  dateOfBirth      DateTime? @db.Date @map("date_of_birth")
+  gender           String?
+  address          String?
+  emergencyContact String?  @map("emergency_contact")
+  guardianName     String?  @map("guardian_name")
+  admissionNumber  String   @unique @map("admission_number")
+  enrollmentDate   DateTime @default(now()) @db.Date @map("enrollment_date")
+
+  user             User     @relation(fields: [id], references: [id])
+  attempts         Attempt[]
+  enrollments      Enrollment[]
+  fees             Fee[]
+  payments         Payment[]
+
+  @@map("students")
+}
+
+model Staff {
+  id              String   @id @db.Uuid // FK to User
+  designation     String?
+  department      String?
+  qualification   String?
+  experienceYears Int?     @map("experience_years")
+  dateOfJoining   DateTime? @db.Date @map("date_of_joining")
+
+  user            User     @relation(fields: [id], references: [id])
+  courses         Course[] // Teacher mapping
+
+  @@map("staff")
+}
+
+model Course {
+  id              String   @id @default(uuid()) @db.Uuid
+  title           String
+  description     String?
+  thumbnailUrl    String?  @map("thumbnail_url")
+  category        String?
+  level           CourseLevel?
+  durationHours   Int?     @map("duration_hours")
+  priceInr        Decimal? @db.Decimal(10, 2) @map("price_inr")
+  instructorId    String?  @db.Uuid @map("instructor_id")
+  status          PublishStatus @default(draft)
+  createdAt       DateTime @default(now()) @map("created_at")
+
+  instructor      Staff?   @relation(fields: [instructorId], references: [id])
+  chapters        Chapter[]
+  quizzes         Quiz[]
+  enrollments     Enrollment[]
+  fees            Fee[]
+
+  @@map("courses")
+}
+
+model Chapter {
+  id            String   @id @default(uuid()) @db.Uuid
+  courseId      String   @db.Uuid @map("course_id")
+  title         String
+  description   String?
+  sortOrder     Int      @map("sort_order")
+  isFreePreview Boolean  @default(false) @map("is_free_preview")
+
+  course        Course   @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  videos        Video[]
+  quizzes       Quiz[]
+
+  @@map("chapters")
+}
+
+model Video {
+  id              String   @id @default(uuid()) @db.Uuid
+  chapterId       String   @db.Uuid @map("chapter_id")
+  title           String
+  s3Key           String   @map("s3_key")
+  durationSeconds Int      @map("duration_seconds")
+  sortOrder       Int      @map("sort_order")
+
+  chapter         Chapter  @relation(fields: [chapterId], references: [id], onDelete: Cascade)
+  progress        VideoProgress[]
+
+  @@map("videos")
+}
+
+model Quiz {
+  id            String   @id @default(uuid()) @db.Uuid
+  title         String
+  description   String?
+  courseId      String?  @db.Uuid @map("course_id")
+  chapterId     String?  @db.Uuid @map("chapter_id")
+  timeLimitMins Int      @default(0) @map("time_limit_mins")
+  passingScore  Int      @default(70) @map("passing_score")
+  maxAttempts   Int      @default(0) @map("max_attempts")
+  status        PublishStatus @default(draft)
+
+  course        Course?  @relation(fields: [courseId], references: [id])
+  chapter       Chapter? @relation(fields: [chapterId], references: [id])
+  questions     Question[]
+  attempts      Attempt[]
+
+  @@map("quizzes")
+}
+
+model Question {
+  id            String   @id @default(uuid()) @db.Uuid
+  quizId        String   @db.Uuid @map("quiz_id")
+  questionText  String   @map("question_text")
+  options       Json     // jsonb array
+  correctAnswer String   @map("correct_answer")
+  explanation   String?
+  points        Int      @default(1)
+  sortOrder     Int      @map("sort_order")
+
+  quiz          Quiz     @relation(fields: [quizId], references: [id], onDelete: Cascade)
+
+  @@map("questions")
+}
+
+model Attempt {
+  id            String   @id @default(uuid()) @db.Uuid
+  studentId     String   @db.Uuid @map("student_id")
+  quizId        String   @db.Uuid @map("quiz_id")
+  attemptNumber Int      @map("attempt_number")
+  score         Decimal
+  percentage    Decimal
+  passed        Boolean
+  answers       Json     // Snapshot of selections
+  completedAt   DateTime @default(now()) @map("completed_at")
+
+  student       Student  @relation(fields: [studentId], references: [id])
+  quiz          Quiz     @relation(fields: [quizId], references: [id])
+
+  @@map("attempts")
+}
+
+model Enrollment {
+  id                 String   @id @default(uuid()) @db.Uuid
+  studentId          String   @db.Uuid @map("student_id")
+  courseId           String   @db.Uuid @map("course_id")
+  status             String
+  progressPercentage Decimal  @default(0) @map("progress_percentage")
+
+  student            Student  @relation(fields: [studentId], references: [id])
+  course             Course   @relation(fields: [courseId], references: [id])
+  videoProgress      VideoProgress[]
+
+  @@map("enrollments")
+}
+
+model VideoProgress {
+  id                  String   @id @default(uuid()) @db.Uuid
+  enrollmentId        String   @db.Uuid @map("enrollment_id")
+  videoId             String   @db.Uuid @map("video_id")
+  lastPositionSeconds Int      @default(0) @map("last_position_seconds")
+  isWatched           Boolean  @default(false) @map("is_watched")
+
+  enrollment          Enrollment @relation(fields: [enrollmentId], references: [id])
+  video               Video      @relation(fields: [videoId], references: [id])
+
+  @@map("video_progress")
+}
+
+model Fee {
+  id         String   @id @default(uuid()) @db.Uuid
+  studentId  String   @db.Uuid @map("student_id")
+  courseId   String?  @db.Uuid @map("course_id")
+  feeType    FeeType  @map("fee_type")
+  amount     Decimal
+  dueDate    DateTime @db.Date @map("due_date")
+  status     FeeStatus
+
+  student    Student  @relation(fields: [studentId], references: [id])
+  course     Course?  @relation(fields: [courseId], references: [id])
+  payments   Payment[]
+
+  @@map("fees")
+}
+
+model Payment {
+  id               String   @id @default(uuid()) @db.Uuid
+  studentId        String   @db.Uuid @map("student_id")
+  feeId            String   @db.Uuid @map("fee_id")
+  amount           Decimal
+  paymentMethod    PaymentMethod @map("payment_method")
+  status           PaymentStatus
+  razorpayOrderId  String?  @map("razorpay_order_id")
+  transactionRef   String?  @map("transaction_ref")
+
+  student          Student  @relation(fields: [studentId], references: [id])
+  fee              Fee      @relation(fields: [feeId], references: [id])
+
+  @@map("payments")
+}
+
+enum InquiryStatus {
+  new
+  contacted
+  admitted
+  rejected
+}
+
+model Inquiry {
+  id               String   @id @default(uuid()) @db.Uuid
+  name             String
+  email            String
+  phone            String?
+  interestedCourse String?  @map("interested_course")
+  message          String?
+  source           String?
+  status           InquiryStatus @default(new)
+  adminNotes       String?  @map("admin_notes")
+  createdAt        DateTime @default(now()) @map("created_at")
+
+  @@map("inquiries")
+}

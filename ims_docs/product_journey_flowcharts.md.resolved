@@ -1,0 +1,302 @@
+# IMS — Product Journey Flowcharts
+### Aviation Ground School — How It Works
+
+> Use these flowcharts to explain the complete product to your client.
+
+---
+
+## 1. Complete Student Journey (End-to-End)
+
+This is the **main flow** — from a stranger discovering your institute to a student learning and getting assessed.
+
+```mermaid
+flowchart TD
+    A["🌐 Visitor Discovers Institute Website"] --> B["📄 Browses Public Pages\n• Home • About Us\n• Courses Preview • FAQ"]
+    B --> C{"Interested?"}
+    C -- No --> Z1["❌ Leaves Website"]
+    C -- Yes --> D["📝 Fills Inquiry Form\n• Name • Email • Phone\n• Interested Course • Message"]
+    D --> E["📧 Auto-Acknowledgment Email Sent\n(via AWS SES)"]
+    D --> F["📋 Inquiry Appears in\nAdmin Dashboard (Status: NEW)"]
+    
+    F --> G["📞 Admin Contacts Student\n• Phone / Email / WhatsApp\n• Discusses Courses, Fees, Schedule"]
+    G --> H{"Admission\nConfirmed?"}
+    H -- No --> I["Admin updates inquiry\nstatus to REJECTED"]
+    H -- Yes --> J["👤 Admin Creates Student Account\n• Enters all student details\n• System creates Cognito account\n• Temp password generated"]
+    
+    J --> K["📧 Student Receives Email\n• Login URL\n• Email + Temp Password"]
+    J --> L["💰 Admin Assigns Fees\n• Tuition • Registration\n• Exam • Other"]
+    
+    K --> M["🔐 Student Logs In\n(First time: must change password)"]
+    
+    L --> N{"Payment\nMethod?"}
+    N -- Cash --> O["🏢 Student Pays Cash\nat Institute"]
+    O --> P["💳 Admin/Finance Records\nCash Payment in System"]
+    N -- Online --> Q["💳 Student Clicks 'Pay Now'\nRazorpay Checkout Opens"]
+    Q --> R["Student Pays via\nUPI / Card / Net Banking"]
+    R --> S["✅ Razorpay Webhook\nConfirms Payment"]
+    
+    P --> T["🧾 Receipt Generated\n+ Email Confirmation"]
+    S --> T
+    
+    M --> U["🏠 Student Dashboard\n• Enrolled Courses\n• Pending Fees\n• Recent Activity"]
+    
+    U --> V["📚 Views Enrolled Courses\n• Click Course → See Chapters\n• Each Chapter has 1+ Videos"]
+    V --> W["🎥 Watches Videos\n• Streamed from AWS S3\n• Progress Auto-Tracked\n• Mark Chapter Complete"]
+    
+    U --> X["📝 Opens Quizzes Section\n• Course Quizzes\n• General Quizzes"]
+    X --> Y["Takes MCQ Quiz\n• Timer Running\n• Answer All Questions\n• Submit"]
+    Y --> AA["📊 Results Shown\n• Score & Pass/Fail\n• Correct Answers\n• All Attempts Saved as History"]
+    
+    AA --> AB{"More Attempts\nRemaining?"}
+    AB -- Yes --> AC["🔄 Retake Quiz\n(Best Score Tracked)"]
+    AB -- No --> AD["✅ Final Score Recorded"]
+    
+    W --> AE["📈 Progress Dashboard\n• Course Completion %\n• Chapter Status\n• Quiz Scores & History"]
+
+    style A fill:#4CAF50,color:#fff
+    style D fill:#2196F3,color:#fff
+    style J fill:#FF9800,color:#fff
+    style M fill:#9C27B0,color:#fff
+    style T fill:#4CAF50,color:#fff
+    style W fill:#00BCD4,color:#fff
+    style Y fill:#E91E63,color:#fff
+    style AE fill:#4CAF50,color:#fff
+```
+
+---
+
+## 2. Admin Operations Flow
+
+What the admin team does day-to-day across all roles.
+
+```mermaid
+flowchart TD
+    AD["🔐 Admin Logs In"] --> DASH["📊 Admin Dashboard\n• Stats • Inquiries • Revenue"]
+    
+    DASH --> INQ["📋 Manage Inquiries"]
+    DASH --> STU["👥 Manage Students"]
+    DASH --> CRS["📚 Manage Courses"]
+    DASH --> FEE["💰 Manage Fees"]
+    DASH --> STAFF["👔 Manage Staff"]
+    DASH --> RPT["📈 Reports"]
+    
+    INQ --> INQ1["View New Inquiries"]
+    INQ1 --> INQ2["Contact Student"]
+    INQ2 --> INQ3["Update Status\nnew → contacted → admitted"]
+    
+    STU --> STU1["Create Student Account\n(Cognito + DB)"]
+    STU --> STU2["View/Update Student Details"]
+    STU --> STU3["Enroll Student in Course"]
+    STU --> STU4["Deactivate Account"]
+    STU1 --> STU1a["📧 Credentials Email\nSent Automatically"]
+    
+    CRS --> CRS1["Create Course (Draft)"]
+    CRS1 --> CRS2["Add Chapters + Upload Videos"]
+    CRS2 --> CRS3["Publish Course"]
+    
+    FEE --> FEE1["Create Fee Structure"]
+    FEE --> FEE2["Assign Fee to Student"]
+    FEE --> FEE3["Record Cash Payment"]
+    FEE --> FEE4["View Payment History"]
+    FEE3 --> FEE3a["🧾 Receipt Generated"]
+    
+    STAFF --> STF1["Add Teacher / Finance / HR"]
+    STAFF --> STF2["Assign Roles & Permissions"]
+    
+    RPT --> RPT1["Enrollment Report"]
+    RPT --> RPT2["Fee Collection Report"]
+    RPT --> RPT3["Course Completion Report"]
+    RPT --> RPT4["Quiz Performance Report"]
+
+    style AD fill:#FF9800,color:#fff
+    style DASH fill:#FF9800,color:#fff
+    style INQ fill:#2196F3,color:#fff
+    style STU fill:#4CAF50,color:#fff
+    style CRS fill:#00BCD4,color:#fff
+    style FEE fill:#E91E63,color:#fff
+    style STAFF fill:#9C27B0,color:#fff
+    style RPT fill:#607D8B,color:#fff
+```
+
+---
+
+## 3. Payment Flow (Cash + Online)
+
+How money moves through the system.
+
+```mermaid
+flowchart TD
+    START["💰 Fee Assigned to Student"] --> VIEW["Student/Admin Views\nPending Fee"]
+    
+    VIEW --> CHOICE{"Payment\nMethod?"}
+    
+    CHOICE -- "💵 Cash / Cheque\n/ Bank Transfer" --> CASH1["Student Pays at Institute\n(Offline)"]
+    CASH1 --> CASH2["Admin/Finance Opens\n'Record Payment' Form"]
+    CASH2 --> CASH3["Enters: Amount, Method,\nReference, Date, Notes"]
+    CASH3 --> CASH4["Payment Saved to\nims-payments Table"]
+    
+    CHOICE -- "💳 Online Payment" --> ONL1["Student Clicks 'Pay Now'"]
+    ONL1 --> ONL2["API Creates Razorpay Order"]
+    ONL2 --> ONL3["Razorpay Checkout Opens\n• UPI • Card • Net Banking"]
+    ONL3 --> ONL4{"Payment\nResult?"}
+    ONL4 -- Success --> ONL5["Razorpay Webhook\nPOST /api/payments/webhook"]
+    ONL5 --> ONL6["Signature Verified\nPayment Saved to DB"]
+    ONL4 -- Failed --> ONL7["❌ Student Notified\n'Payment Failed - Try Again'"]
+    
+    CASH4 --> DONE["✅ Fee Status → PAID\n🧾 Receipt Generated\n📧 Confirmation Email via SES"]
+    ONL6 --> DONE
+
+    style START fill:#E91E63,color:#fff
+    style CASH1 fill:#FF9800,color:#fff
+    style ONL1 fill:#2196F3,color:#fff
+    style DONE fill:#4CAF50,color:#fff
+```
+
+---
+
+## 4. Learning & Quiz Flow
+
+What students experience inside the portal.
+
+```mermaid
+flowchart TD
+    LOGIN["🔐 Student Logs In"] --> DASH["🏠 Student Dashboard"]
+    
+    DASH --> COURSES["📚 My Courses"]
+    DASH --> QUIZZES["📝 Quizzes Section"]
+    DASH --> PROGRESS["📈 My Progress"]
+    DASH --> FEES["💰 My Fees"]
+    
+    COURSES --> CLIST["View Enrolled Courses\n(with progress %)"]
+    CLIST --> CDET["Click Course → See Chapters"]
+    CDET --> CHAP["Click Chapter → See Videos"]
+    CHAP --> VIDEO["🎥 Watch Video\n(Streamed from AWS S3\nvia pre-signed URL)"]
+    VIDEO --> MARK["✅ Mark Chapter Complete\nProgress % Updated"]
+    MARK --> CLIST
+    
+    QUIZZES --> QTYPE["Quiz Types Available"]
+    QTYPE --> QC["📗 Course Quizzes\n(Linked to specific chapters)"]
+    QTYPE --> QG["📘 General Quizzes\n(Standalone assessments)"]
+    
+    QC --> QSTART["Click 'Start Quiz'"]
+    QG --> QSTART
+    QSTART --> QINFO["View Quiz Info:\n• Time Limit • Passing Score\n• Attempts Remaining"]
+    QINFO --> QBEGIN["⏱️ Begin Quiz\n(Timer Starts)"]
+    QBEGIN --> QANS["Answer MCQ Questions"]
+    QANS --> QSUB["Submit Answers"]
+    QSUB --> QSCORE["📊 Results Displayed:\n• Score: 85/100\n• 17/20 correct\n• PASSED ✅"]
+    QSCORE --> QHIST["📜 Attempt History:\n• Attempt 1: 70%\n• Attempt 2: 85% ⭐ Best\n• Attempts Remaining: 1"]
+    
+    QHIST --> QRETRY{"Retake?"}
+    QRETRY -- Yes --> QSTART
+    QRETRY -- No --> DASH
+    
+    PROGRESS --> PVIEW["View Progress:\n• Course Completion %\n• Chapter-by-Chapter Status\n• Quiz Scores & Best Marks"]
+
+    style LOGIN fill:#9C27B0,color:#fff
+    style VIDEO fill:#00BCD4,color:#fff
+    style QBEGIN fill:#E91E63,color:#fff
+    style QSCORE fill:#4CAF50,color:#fff
+    style PVIEW fill:#4CAF50,color:#fff
+```
+
+---
+
+## 5. System Overview — All Modules
+
+How everything connects at a high level.
+
+```mermaid
+flowchart LR
+    subgraph PUBLIC["🌐 Public Website"]
+        PH["Home Page"]
+        PA["About Us"]
+        PC["Courses Preview"]
+        PF["Inquiry Form"]
+    end
+    
+    subgraph ADMIN["🔧 Admin Dashboard"]
+        direction TB
+        A1["Inquiry Management"]
+        A2["Student Management"]
+        A3["Staff Management"]
+        A4["Fee & Payment Management"]
+        A5["Reports & Analytics"]
+    end
+    
+    subgraph TEACHER["📖 Teacher Portal"]
+        direction TB
+        T1["Course Builder"]
+        T2["Quiz Builder (MCQ)"]
+        T3["Student Progress View"]
+    end
+    
+    subgraph STUDENT["🎓 Student Portal"]
+        direction TB
+        S1["Video Courses"]
+        S2["Quizzes & History"]
+        S3["Fees & Payments"]
+        S4["Progress Tracker"]
+    end
+    
+    subgraph AWS["☁️ AWS Backend"]
+        direction TB
+        DB["DynamoDB\n(10 Tables)"]
+        S3B["S3\n(Videos)"]
+        COG["Cognito\n(Auth)"]
+        SES["SES\n(Emails)"]
+        CF["CloudFront\n(CDN)"]
+    end
+    
+    RP["💳 Razorpay"]
+    
+    PF --> A1
+    A2 --> COG
+    A2 --> DB
+    A4 --> DB
+    A4 --> RP
+    A4 --> SES
+    
+    T1 --> DB
+    T1 --> S3B
+    T2 --> DB
+    
+    S1 --> S3B
+    S1 --> CF
+    S2 --> DB
+    S3 --> RP
+    S3 --> DB
+    
+    COG --> STUDENT
+    COG --> TEACHER
+    COG --> ADMIN
+
+    style PUBLIC fill:#E3F2FD,color:#000
+    style ADMIN fill:#FFF3E0,color:#000
+    style TEACHER fill:#E8F5E9,color:#000
+    style STUDENT fill:#F3E5F5,color:#000
+    style AWS fill:#E0F7FA,color:#000
+```
+
+---
+
+## Quick Summary for Your Client
+
+> **"Here's how the platform works:"**
+
+| Step | What Happens | Who |
+|------|-------------|-----|
+| 1 | Student finds our website and browses courses | Public Visitor |
+| 2 | Student fills inquiry form → gets auto-email | Public Visitor |
+| 3 | Admin sees inquiry → contacts student → discusses admission | Admin |
+| 4 | Admin creates student account → credentials sent via email | Admin |
+| 5 | Student pays fees (cash at institute OR online via Razorpay) | Student + Admin |
+| 6 | Receipt generated + confirmation email sent | System |
+| 7 | Student logs in → views enrolled courses | Student |
+| 8 | Student watches chapter videos (streamed from cloud) | Student |
+| 9 | Student takes MCQ quizzes (course-linked or general) | Student |
+| 10 | All quiz attempts tracked as history, best score highlighted | System |
+| 11 | Student tracks progress (completion %, quiz scores) | Student |
+| 12 | Admin/Finance manages fees, records cash payments, generates reports | Admin/Finance |
+| 13 | Teachers create courses, upload videos, build quizzes, monitor progress | Teacher |
+| 14 | HR manages staff profiles and roles | HR |
